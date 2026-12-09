@@ -48,8 +48,8 @@ async function convertImage(imageUrl, opts = {}) {
   let targetHeight = img.naturalHeight || img.height;
   if (resizeMax > 0 && (targetWidth > resizeMax || targetHeight > resizeMax)) {
     const scale = Math.min(resizeMax / targetWidth, resizeMax / targetHeight);
-    targetWidth = Math.round(targetWidth * scale);
-    targetHeight = Math.round(targetHeight * scale);
+    targetWidth = Math.max(1, Math.round(targetWidth * scale));
+    targetHeight = Math.max(1, Math.round(targetHeight * scale));
   }
 
   canvas.width = targetWidth;
@@ -60,6 +60,9 @@ async function convertImage(imageUrl, opts = {}) {
   const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
   const dataUrl = canvas.toDataURL(mime, format === 'jpeg' ? jpegQuality : undefined);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!dataUrl.startsWith(`data:${mime};base64,`)) {
+    throw new Error('Canvas could not encode the image');
+  }
   return { dataUrl };
 }
 

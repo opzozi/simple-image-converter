@@ -13,7 +13,7 @@ export default defineConfig({
       },
       output: {
         entryFileNames: '[name].js',
-        chunkFileNames: '[name]-[hash].js',
+        chunkFileNames: 'client-[hash].js',
         assetFileNames: (assetInfo) => {
           if (assetInfo.name === 'index.html') {
             return assetInfo.name;

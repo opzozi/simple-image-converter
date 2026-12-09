@@ -2,252 +2,177 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './popup.css';
 import OptionsPanel from './OptionsPanel';
+import { defaults, settingKeys } from '../settings';
 
 const STORE_REVIEW_URL = 'https://chromewebstore.google.com/detail/simple-image-converter/clinbfiephmemllcffpddoabnknkaeki/reviews';
+const DONATE_URL = 'https://www.paypal.com/donate/?hosted_button_id=KSNA8YZWGMDFG';
+const themePreference = window.matchMedia('(prefers-color-scheme: dark)');
 
-const i18n = chrome.i18n;
-const storage = chrome.storage.sync;
+const t = (key, substitutions) => chrome.i18n.getMessage(key, substitutions);
 
 function PopupApp() {
-  const [version, setVersion] = useState('');
-  const [activeTab, setActiveTab] = useState('home');
-  const [darkMode, setDarkMode] = useState(false);
-  const [currentFormat, setCurrentFormat] = useState('png');
-  const [showHelp, setShowHelp] = useState(false);
-  const [dismissedHelp, setDismissedHelp] = useState(false);
-
-  function applyDarkMode(enabled) {
-    if (enabled) {
-      document.body.classList.add('dark-mode');
-    } else {
-      document.body.classList.remove('dark-mode');
-    }
-  }
-
-  function getSystemDarkMode() {
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-
-  async function loadDarkMode() {
-    const stored = await storage.get(['darkMode']);
-    const currentDarkMode = stored.darkMode !== undefined ? stored.darkMode : getSystemDarkMode();
-    setDarkMode(currentDarkMode);
-    applyDarkMode(currentDarkMode);
-  }
-
-  async function loadCurrentFormat() {
-    const stored = await storage.get(['outputFormat']);
-    const format = stored.outputFormat === 'jpeg' ? 'jpeg' : 'png';
-    setCurrentFormat(format);
-  }
-
-  async function loadHelpState() {
-    const stored = await storage.get(['dismissedHelp']);
-    setDismissedHelp(stored.dismissedHelp === true);
-  }
-
-  async function dismissHelp() {
-    await storage.set({ dismissedHelp: true });
-    setDismissedHelp(true);
-  }
-
-  async function toggleFormat() {
-    const newFormat = currentFormat === 'png' ? 'jpeg' : 'png';
-    await storage.set({ outputFormat: newFormat });
-    setCurrentFormat(newFormat);
-    chrome.runtime.sendMessage({ type: 'FORMAT_CHANGED', format: newFormat });
-  }
+  const [settings, setSettings] = useState(null);
+  const [activeView, setActiveView] = useState('home');
+  const [systemDark, setSystemDark] = useState(themePreference.matches);
+  const [error, setError] = useState(false);
+  const darkMode = settings?.darkMode ?? systemDark;
+  const format = settings?.outputFormat === 'jpeg' ? 'jpeg' : 'png';
 
   useEffect(() => {
-    const manifest = chrome.runtime.getManifest();
-    setVersion(manifest.version);
-    
-    loadDarkMode();
-    loadCurrentFormat();
-    loadHelpState();
+    let active = true;
+    const changesDuringLoad = {};
+    function handleStorageChange(changes, area) {
+      if (area !== 'sync') return;
+      const updates = {};
+      for (const key of settingKeys) {
+        if (changes[key]) updates[key] = changes[key].newValue ?? defaults[key];
+      }
+      Object.assign(changesDuringLoad, updates);
+      setSettings(current => current && { ...current, ...updates });
+    }
 
-    const handleStorageChange = (changes, areaName) => {
-      if (changes.darkMode) {
-        const newDarkMode = changes.darkMode.newValue !== undefined ? changes.darkMode.newValue : getSystemDarkMode();
-        setDarkMode(newDarkMode);
-        applyDarkMode(newDarkMode);
-      }
-      if (changes.outputFormat) {
-        const format = changes.outputFormat.newValue === 'jpeg' ? 'jpeg' : 'png';
-        setCurrentFormat(format);
-      }
-    };
-    
-    storage.onChanged.addListener(handleStorageChange);
-    
+    chrome.storage.onChanged.addListener(handleStorageChange);
+    chrome.storage.sync.get(settingKeys).then(stored => {
+      if (active) setSettings({ ...defaults, ...stored, ...changesDuringLoad });
+    }).catch(() => {
+      if (active) setError(true);
+    });
+
+    const handleThemeChange = event => setSystemDark(event.matches);
+    themePreference.addEventListener('change', handleThemeChange);
     return () => {
-      storage.onChanged.removeListener(handleStorageChange);
+      active = false;
+      chrome.storage.onChanged.removeListener(handleStorageChange);
+      themePreference.removeEventListener('change', handleThemeChange);
     };
   }, []);
 
   useEffect(() => {
-    loadDarkMode();
-  }, [activeTab]);
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+  }, [darkMode]);
 
-  function handleRateClick(e) {
-    e.preventDefault();
-    chrome.tabs.create({ url: STORE_REVIEW_URL });
+  async function saveSettings(updates) {
+    setSettings(current => ({ ...current, ...updates }));
+    setError(false);
+    try {
+      await chrome.storage.sync.set(updates);
+    } catch {
+      setSettings(current => ({
+        ...current,
+        ...Object.fromEntries(Object.entries(updates)
+          .filter(([key, value]) => current[key] === value)
+          .map(([key]) => [key, settings[key]]))
+      }));
+      setError(true);
+    }
   }
 
+  const saveSetting = (key, value) => saveSettings({ [key]: value });
+
   return (
-    <div className="popup-container">
-      <div className="popup-header">
-        <div className="header-content">
-          <img src="icons/icon48.png" alt="Icon" className="header-icon" />
-          <h1>{i18n.getMessage('popupTitle')}</h1>
-        </div>
-        
-        <div className="tabs">
-          <button
-            className={`tab ${activeTab === 'home' ? 'active' : ''}`}
-            onClick={() => setActiveTab('home')}
-          >
-            {i18n.getMessage('popupTabHome')}
-          </button>
-          <button
-            className={`tab ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('settings')}
-          >
-            {i18n.getMessage('popupTabSettings')}
-          </button>
-        </div>
-      </div>
+    <main className="popup">
+      <header className="popup-header">
+        <img src="icons/icon48.png" alt="" width="34" height="34" />
+        <h1>{t('popupTitle')}</h1>
+        <button
+          type="button"
+          className="theme-button"
+          aria-label={t('optionsDarkMode')}
+          aria-pressed={darkMode}
+          disabled={!settings}
+          onClick={() => saveSetting('darkMode', !darkMode)}
+        >
+          <span className="icon-moon" aria-hidden="true" />
+        </button>
+      </header>
 
-      <div className="popup-content">
-        {activeTab === 'home' && (
-          <div className="home-tab">
-            {!dismissedHelp && (
-              <div className="help-section">
-                <div className="help-header">
-                  <span className="help-title">💡 {i18n.getMessage('helpTitle', 'Help')}</span>
-                  <button className="help-close" onClick={dismissHelp} title={i18n.getMessage('dismissHelp', 'Dismiss')}>×</button>
-                </div>
-                {showHelp && (
-                  <div className="help-content">
-                    <p>{i18n.getMessage('popupDescription')}</p>
-                  </div>
-                )}
-                {!showHelp && (
-                  <button className="help-toggle" onClick={() => setShowHelp(true)}>
-                    {i18n.getMessage('showHelp', 'Show instructions')}
-                  </button>
-                )}
-              </div>
-            )}
+      <nav className="popup-nav" aria-label={t('popupTitle')}>
+        {['home', 'settings'].map(view => (
+          <button
+            type="button"
+            key={view}
+            aria-current={activeView === view ? 'page' : undefined}
+            onClick={() => setActiveView(view)}
+          >
+            {t(view === 'home' ? 'popupTabHome' : 'popupTabSettings')}
+          </button>
+        ))}
+      </nav>
 
-            <div className="format-control-wrapper">
-              <label className="format-label">{i18n.getMessage('outputFormatLabel', 'OUTPUT FORMAT')}</label>
-              <div className="format-segmented-control">
-                <button
-                  className={`format-segment ${currentFormat === 'jpeg' ? 'active' : ''}`}
-                  onClick={() => currentFormat !== 'jpeg' && toggleFormat()}
-                >
-                  JPEG
-                </button>
-                <button
-                  className={`format-segment ${currentFormat === 'png' ? 'active' : ''}`}
-                  onClick={() => currentFormat !== 'png' && toggleFormat()}
-                >
-                  PNG
-                </button>
-              </div>
+      {activeView === 'home' && (
+        <div className="popup-content">
+          <fieldset className="format-options" disabled={!settings}>
+            <legend>{t('optionsFormat')}</legend>
+            <div className="format-grid">
+              {['png', 'jpeg'].map(option => (
+                <label key={option} className="format-option">
+                  <input
+                    type="radio"
+                    name="output-format"
+                    value={option}
+                    checked={format === option}
+                    onChange={() => saveSetting('outputFormat', option)}
+                  />
+                  <span className="format-card">
+                    <span className="format-heading">
+                      <strong>{option.toUpperCase()}</strong>
+                      <span className="format-indicator" aria-hidden="true" />
+                    </span>
+                    <span>{t(option === 'png' ? 'popupPngFormatHint' : 'popupJpegFormatHint')}</span>
+                  </span>
+                </label>
+              ))}
             </div>
+          </fieldset>
 
-            <button
-              className="batch-button"
-              disabled
-              title={i18n.getMessage('batchProFeature')}
-            >
-              <span className="batch-icon">📁</span>
-              <span>{i18n.getMessage('batchConvert')}</span>
-              <span className="batch-badge">PRO</span>
-            </button>
-            <a
-              href="https://sic.opzozidev.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pro-link"
-            >
-              {i18n.getMessage('proDetails')}
-            </a>
-
-            <div className="features-compact">
-              <div className="feature-item">
-                <span className="feature-icon">🖼️</span>
-                <span>{i18n.getMessage('featureConvert')}</span>
-              </div>
-              <div className="feature-item">
-                <span className="feature-icon">📋</span>
-                <span>{i18n.getMessage('featureCopy')}</span>
-              </div>
-              <div className="feature-item">
-                <span className="feature-icon">⚙️</span>
-                <span>{i18n.getMessage('featureQuality')}</span>
-              </div>
-              <div className="feature-item">
-                <span className="feature-icon">🔒</span>
-                <span>{i18n.getMessage('featurePrivacy')}</span>
-              </div>
+          <div className="popup-tip">
+            <span className="tip-icon" aria-hidden="true">↖</span>
+            <div>
+              <strong>{t('popupImageAction')}</strong>
+              <p>{t('popupImageActionHint', format.toUpperCase())}</p>
             </div>
           </div>
-        )}
 
-        {activeTab === 'settings' && (
-          <OptionsPanel darkMode={darkMode} onDarkModeChange={setDarkMode} />
-        )}
-      </div>
+          <a className="pro-link" href="https://sic.opzozidev.com" target="_blank" rel="noopener noreferrer">
+            <span className="icon-layers" aria-hidden="true" />
+            <span>{t('batchConvert')}</span>
+            <span className="pro-badge">PRO</span>
+            <span className="link-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      )}
 
-      <div className="popup-footer">
-        <div className="footer-top">
-          <span className="privacy-info">🔒 {i18n.getMessage('privacyBadge')}</span>
-        </div>
-        <div className="footer-bottom">
-          <span>{i18n.getMessage('version')}:</span> <span>{version}</span>
-          <span className="footer-separator">•</span>
-          <a
-            href="https://www.paypal.com/donate/?hosted_button_id=KSNA8YZWGMDFG"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="donate-link"
-            title={i18n.getMessage('donateTitle')}
-          >
-            ❤️ {i18n.getMessage('donateButtonCompact')}
-          </a>
-          <span className="footer-separator">•</span>
-          <a href="#" onClick={handleRateClick} className="rate-link">
-            <span className="rate-icon">⭐</span>
-            <span>{i18n.getMessage('rateExtension') || 'Rate'}</span>
-          </a>
-        </div>
-        <div className="footer-links">
-          <a 
-            href="https://opzozidev.com" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="footer-link"
-          >
-            opzozidev.com
-          </a>
-          <span className="footer-separator">•</span>
-          <a
-            href="https://vaultpdf.opzozidev.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-link"
-          >
-            🔒 Simple VaultPDF
-          </a>
-        </div>
-      </div>
-    </div>
+      {activeView === 'settings' && (
+        <OptionsPanel
+          settings={settings}
+          saveSetting={saveSetting}
+          resetSettings={() => saveSettings({ ...defaults, darkMode: systemDark })}
+          loadFailed={error && !settings}
+        />
+      )}
+      {error && <p className="settings-error" role="alert">{t(settings ? 'popupSaveError' : 'popupLoadError')}</p>}
+
+      <footer className="popup-footer">
+        <span className="local-processing">
+          <span className="icon-shield" aria-hidden="true">✓</span>
+          {t('popupLocalProcessing')}
+        </span>
+        <details className="about">
+          <summary>{t('popupAbout')}</summary>
+          <div className="about-links">
+            <strong>{t('popupTitle')}</strong>
+            <span>{t('version')} {chrome.runtime.getManifest().version}</span>
+            <a href={DONATE_URL} target="_blank" rel="noopener noreferrer">{t('donateButtonCompact')}</a>
+            <a href={STORE_REVIEW_URL} target="_blank" rel="noopener noreferrer">{t('rateExtension')}</a>
+            <a href="https://opzozidev.com" target="_blank" rel="noopener noreferrer">OpzoziDev</a>
+            <a href="https://vaultpdf.opzozidev.com" target="_blank" rel="noopener noreferrer">Simple VaultPDF</a>
+          </div>
+        </details>
+      </footer>
+    </main>
   );
 }
 
-const container = document.getElementById('root');
-const root = createRoot(container);
-root.render(<PopupApp />);
+document.documentElement.lang = chrome.i18n.getUILanguage();
+document.documentElement.dataset.theme = themePreference.matches ? 'dark' : 'light';
+createRoot(document.getElementById('root')).render(<PopupApp />);

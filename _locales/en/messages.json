@@ -19,6 +19,56 @@
     "message": "Simple Image Converter",
     "description": "Popup title"
   },
+  "popupPngFormatHint": {
+    "message": "Lossless"
+  },
+  "popupJpegFormatHint": {
+    "message": "Smaller files"
+  },
+  "popupImageAction": {
+    "message": "Right-click an image"
+  },
+  "popupImageActionHint": {
+    "message": "Choose to save or copy the image as $FORMAT$.",
+    "placeholders": {
+      "format": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupQuickSettings": {
+    "message": "Quick settings"
+  },
+  "popupJpegQuality": {
+    "message": "JPEG quality"
+  },
+  "popupResizeMax": {
+    "message": "Maximum image size"
+  },
+  "popupOriginalSize": {
+    "message": "Original"
+  },
+  "popupCustomSize": {
+    "message": "Custom size"
+  },
+  "popupSaveAs": {
+    "message": "Ask where to save"
+  },
+  "popupAdvancedSettings": {
+    "message": "More settings"
+  },
+  "popupLocalProcessing": {
+    "message": "Local image processing"
+  },
+  "popupAbout": {
+    "message": "About"
+  },
+  "popupLoadError": {
+    "message": "Could not load settings."
+  },
+  "popupSaveError": {
+    "message": "Could not save this setting."
+  },
   "popupDescription": {
     "message": "Right-click an image to save it or copy it to the clipboard. Format and quality are configurable in Settings.",
     "description": "Popup description"

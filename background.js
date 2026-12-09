@@ -254,6 +254,7 @@ async function copyImageToClipboard(imageUrl, tab) {
       return;
     }
 
+    let contentScriptError;
     if (await canUseContentScript(tabId, tabUrl)) {
       const response = await tabsSendMessage(tabId, {
         type: 'COPY_IMAGE_DATA',
@@ -266,19 +267,16 @@ async function copyImageToClipboard(imageUrl, tab) {
         }
       });
       if (response?.success) return;
-      if (response && !response.success) {
-        const errorMsg = response.error || 'Copy failed';
-        const baseMsg = tMsg('copyErrorToast', 'Copy failed');
-        notifyUser(false, errorMsg !== 'Copy failed' ? `${baseMsg}: ${errorMsg}` : baseMsg, settings, tabInfo);
-        return;
-      }
+      contentScriptError = response?.error;
     }
 
     try {
       await copyViaOffscreen(convertResponse.dataUrl, settings.outputFormat);
       notifyUser(true, tMsg('copySuccessToast', 'Image copied'), settings, tabInfo);
     } catch (_) {
-      notifyUser(false, restrictedMsg, settings, tabInfo);
+      const baseMsg = tMsg('copyErrorToast', 'Copy failed');
+      const message = contentScriptError ? `${baseMsg}: ${contentScriptError}` : baseMsg;
+      notifyUser(false, isRestrictedPage(tabUrl) ? restrictedMsg : message, settings, tabInfo);
     }
   } catch (error) {
     notifyUser(
@@ -365,12 +363,12 @@ async function convertImageWithFallback(imageUrl, opts, tabId, tabUrl) {
           });
 
           const canvas = document.createElement('canvas');
-          let w = img.width;
-          let h = img.height;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
           if (options.resizeMax && options.resizeMax > 0 && (w > options.resizeMax || h > options.resizeMax)) {
             const scale = Math.min(options.resizeMax / w, options.resizeMax / h);
-            w = Math.round(w * scale);
-            h = Math.round(h * scale);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
           }
           canvas.width = w;
           canvas.height = h;
@@ -381,10 +379,11 @@ async function convertImageWithFallback(imageUrl, opts, tabId, tabUrl) {
           }
           ctx.drawImage(img, 0, 0, w, h);
           const mime = options.format === 'jpeg' ? 'image/jpeg' : 'image/png';
-          return {
-            success: true,
-            dataUrl: canvas.toDataURL(mime, options.format === 'jpeg' ? options.jpegQuality : undefined)
-          };
+          const dataUrl = canvas.toDataURL(mime, options.format === 'jpeg' ? options.jpegQuality : undefined);
+          if (!dataUrl.startsWith(`data:${mime};base64,`)) {
+            throw new Error('Canvas could not encode the image');
+          }
+          return { success: true, dataUrl };
         } catch (e) {
           return { success: false, error: e.message || 'Fallback conversion failed' };
         }

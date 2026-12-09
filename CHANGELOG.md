@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6 — Popup design refresh (2026-12-09)
+
+- **Popup** — PNG and JPEG choices are at the top, with a shorter right-click guide and a theme toggle.
+- **Settings** — Quick controls and collapsible file and behavior settings share the same layout. The full settings page is still available.
+- **Popup width** — The 420 px document width prevents the toolbar popup from shrinking around its contents.
+- **Conversion** — Resizing keeps both dimensions at least one pixel and rejects invalid canvas output.
+- **Clipboard** — If copying from the page fails, the extension tries its background fallback before showing an error.
+
 ## 1.3.5 (2026-09-16)
 - **Settings scroll:** Settings tab scrolls to the bottom again (Save / Reset always reachable)
 - **Popup build:** Removed unused Vite `modulepreload` links that caused Chrome/Vivaldi extension warnings

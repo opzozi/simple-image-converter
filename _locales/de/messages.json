@@ -19,6 +19,56 @@
     "message": "Simple Image Converter",
     "description": "Popup title"
   },
+  "popupPngFormatHint": {
+    "message": "Verlustfrei"
+  },
+  "popupJpegFormatHint": {
+    "message": "Kleinere Dateien"
+  },
+  "popupImageAction": {
+    "message": "Rechtsklick auf ein Bild"
+  },
+  "popupImageActionHint": {
+    "message": "Speichere oder kopiere das Bild als $FORMAT$.",
+    "placeholders": {
+      "format": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupQuickSettings": {
+    "message": "Schnelleinstellungen"
+  },
+  "popupJpegQuality": {
+    "message": "JPEG-Qualität"
+  },
+  "popupResizeMax": {
+    "message": "Maximale Bildgröße"
+  },
+  "popupOriginalSize": {
+    "message": "Original"
+  },
+  "popupCustomSize": {
+    "message": "Benutzerdefinierte Größe"
+  },
+  "popupSaveAs": {
+    "message": "Nach Speicherort fragen"
+  },
+  "popupAdvancedSettings": {
+    "message": "Weitere Einstellungen"
+  },
+  "popupLocalProcessing": {
+    "message": "Lokale Bildverarbeitung"
+  },
+  "popupAbout": {
+    "message": "Info"
+  },
+  "popupLoadError": {
+    "message": "Die Einstellungen konnten nicht geladen werden."
+  },
+  "popupSaveError": {
+    "message": "Die Einstellung konnte nicht gespeichert werden."
+  },
   "popupDescription": {
     "message": "Rechtsklick auf ein Bild zum Speichern oder Kopieren in die Zwischenablage. Format und Qualität stellst du in den Einstellungen ein.",
     "description": "Popup description"

@@ -1,369 +1,220 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import FilenamePattern from '../FilenamePattern';
+import { defaults } from '../settings';
 
-const defaults = {
-  toastEnabled: true,
-  toastDurationMs: 2000,
-  focusWaitMs: 50,
-  saveAsPrompt: true,
-  fetchWithCredentials: true,
-  outputFormat: 'png',
-  jpegQuality: 90,
-  resizeMax: 0,
-  filenamePattern: '{siteShort}-{name}-{date}-{time}.{ext}'
-};
+const SIZE_PRESETS = [0, 2048, 1600, 1024];
+const t = key => chrome.i18n.getMessage(key);
 
-const storage = chrome.storage.sync;
-const i18n = chrome.i18n;
-
-function t(key, fallback) {
-  if (i18n && typeof i18n.getMessage === 'function') {
-    const msg = i18n.getMessage(key);
-    if (msg) return msg;
-  }
-  return fallback;
+function boundedNumber(value, min, max, fallback) {
+  const number = parseInt(value, 10);
+  return Number.isNaN(number) ? fallback : Math.min(max, Math.max(min, number));
 }
 
-function clamp(val, min, max) {
-  if (Number.isNaN(val)) return min;
-  return Math.min(Math.max(val, min), max);
-}
+function NumberSetting({ id, label, value, min, max, unit, onCommit }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
 
-function normalizeSettings(raw) {
-  const normalized = { ...raw };
-  if (normalized.jpegQuality > 1) {
-    normalized.jpegQuality = normalized.jpegQuality / 100;
-  }
-  normalized.jpegQuality = clamp(normalized.jpegQuality, 0.5, 1.0);
-  normalized.outputFormat = normalized.outputFormat === 'jpeg' ? 'jpeg' : 'png';
-  normalized.resizeMax = clamp(parseInt(normalized.resizeMax, 10), 0, 8000);
-  normalized.toastDurationMs = clamp(parseInt(normalized.toastDurationMs, 10), 500, 10000);
-  normalized.focusWaitMs = clamp(parseInt(normalized.focusWaitMs, 10), 0, 500);
-  normalized.filenamePattern = normalized.filenamePattern || defaults.filenamePattern;
-  normalized.darkMode = normalized.darkMode !== undefined ? !!normalized.darkMode : undefined;
-  return normalized;
-}
-
-function getSystemDarkMode() {
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
-function OptionsPanel({ darkMode: propDarkMode, onDarkModeChange }) {
-  const [settings, setSettings] = useState(null);
-  const [status, setStatus] = useState('');
-  const [darkMode, setDarkMode] = useState(propDarkMode !== undefined ? propDarkMode : false);
-
-  useEffect(() => {
-    if (propDarkMode !== undefined) {
-      setDarkMode(propDarkMode);
-    }
-  }, [propDarkMode]);
-
-  useEffect(() => {
-    async function load() {
-      const stored = await storage.get(Object.keys(defaults));
-      const normalized = normalizeSettings({ ...defaults, ...stored });
-      const systemDark = normalized.darkMode !== undefined ? normalized.darkMode : getSystemDarkMode();
-      setSettings(normalized);
-      const initialDarkMode = propDarkMode !== undefined ? propDarkMode : systemDark;
-      setDarkMode(initialDarkMode);
-      applyDarkMode(initialDarkMode);
-
-      if (window.matchMedia) {
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const handleChange = (e) => {
-          if (normalized.darkMode === undefined && propDarkMode === undefined) {
-            applyDarkMode(e.matches);
-            setDarkMode(e.matches);
-            if (onDarkModeChange) {
-              onDarkModeChange(e.matches);
-            }
-          }
-        };
-        mediaQuery.addEventListener('change', handleChange);
-        return () => mediaQuery.removeEventListener('change', handleChange);
-      }
-    }
-    load();
-  }, [propDarkMode]);
-
-  useEffect(() => {
-    if (settings) {
-      applyDarkMode(darkMode);
-      if (onDarkModeChange) {
-        onDarkModeChange(darkMode);
-      }
-    }
-  }, [darkMode, settings, onDarkModeChange]);
-
-  function applyDarkMode(enabled) {
-    if (enabled) {
-      document.body.classList.add('dark-mode');
-    } else {
-      document.body.classList.remove('dark-mode');
-    }
-  }
-
-  async function handleSave() {
-    if (!settings) return;
-
-    const payload = {
-      darkMode: darkMode,
-      toastEnabled: settings.toastEnabled,
-      toastDurationMs: clamp(parseInt(String(settings.toastDurationMs), 10), 500, 10000),
-      focusWaitMs: clamp(parseInt(String(settings.focusWaitMs), 10), 0, 500),
-      saveAsPrompt: settings.saveAsPrompt,
-      fetchWithCredentials: settings.fetchWithCredentials,
-      outputFormat: settings.outputFormat,
-      jpegQuality: clamp(parseInt(String(settings.jpegQuality * 100), 10), 50, 100) / 100,
-      resizeMax: clamp(parseInt(String(settings.resizeMax), 10), 0, 8000),
-      filenamePattern: settings.filenamePattern || defaults.filenamePattern
-    };
-
-    await storage.set(payload);
-    if (payload.outputFormat) {
-      chrome.runtime.sendMessage({ type: 'FORMAT_CHANGED', format: payload.outputFormat });
-    }
-    setStatus(t('optionsSaved', 'Saved.'));
-    setTimeout(() => setStatus(''), 1500);
-  }
-
-  async function handleReset() {
-    const normalized = normalizeSettings({ ...defaults });
-    const systemDark = normalized.darkMode !== undefined ? normalized.darkMode : getSystemDarkMode();
-    setSettings(normalized);
-    setDarkMode(systemDark);
-    await storage.set({ ...normalized, darkMode: systemDark });
-    setStatus(t('optionsResetDone', 'Defaults restored.'));
-    setTimeout(() => setStatus(''), 1500);
-  }
-
-  if (!settings) {
-    return <div className="loading">{t('optionsLoading', 'Loading...')}</div>;
+  function commit() {
+    const next = boundedNumber(draft, min, max, value);
+    setDraft(String(next));
+    if (next !== value) onCommit(next);
   }
 
   return (
-    <div className="options-panel">
-      <div className="options-scroll">
-        <div className="form-section">
-          <h3 className="section-header">{t('optionsSectionAppearance', 'APPEARANCE')}</h3>
-          
-          <div className="form-group">
-            <label className="toggle-row">
-              <span className="label-text">{t('optionsDarkMode', 'Dark mode')}</span>
-              <input
-                type="checkbox"
-                checked={darkMode}
-                onChange={async (e) => {
-                  const newDarkMode = e.target.checked;
-                  setDarkMode(newDarkMode);
-                  applyDarkMode(newDarkMode);
-                  if (onDarkModeChange) {
-                    onDarkModeChange(newDarkMode);
-                  }
-                  if (settings) {
-                    const updatedSettings = { ...settings, darkMode: newDarkMode };
-                    setSettings(updatedSettings);
-                    await storage.set({ darkMode: newDarkMode });
-                  }
-                }}
-                className="toggle-input"
-              />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <div className="form-section">
-          <h3 className="section-header">{t('optionsSectionBehavior', 'BEHAVIOR')}</h3>
-          
-          <div className="form-group">
-            <label className="toggle-row">
-              <span className="label-text">{t('optionsToastEnabled', 'Show toasts for copy/save')}</span>
-              <input
-                type="checkbox"
-                checked={settings.toastEnabled}
-                onChange={(e) => setSettings({ ...settings, toastEnabled: e.target.checked })}
-                className="toggle-input"
-              />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div className="form-group-grid">
-            <div className="form-group">
-              <label className="input-row">
-                <span className="label-text">{t('optionsToastDuration', 'Toast duration (ms)')}</span>
-                <div className="input-wrapper">
-                  <input
-                    type="number"
-                    min="500"
-                    max="10000"
-                    step="100"
-                    value={settings.toastDurationMs}
-                    onChange={(e) => setSettings({ ...settings, toastDurationMs: parseInt(e.target.value, 10) || 2000 })}
-                    className="input-sm"
-                  />
-                  <span className="input-suffix">ms</span>
-                </div>
-              </label>
-            </div>
-
-            <div className="form-group">
-              <label className="input-row">
-                <span className="label-text">{t('optionsFocusWait', 'Focus wait (ms)')}</span>
-                <div className="input-wrapper">
-                  <input
-                    type="number"
-                    min="0"
-                    max="500"
-                    step="10"
-                    value={settings.focusWaitMs}
-                    onChange={(e) => setSettings({ ...settings, focusWaitMs: parseInt(e.target.value, 10) || 50 })}
-                    className="input-sm"
-                  />
-                  <span className="input-suffix">ms</span>
-                </div>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div className="form-section">
-          <h3 className="section-header">{t('optionsSectionConversion', 'CONVERSION')}</h3>
-          
-          <div className="form-group">
-            <label className="input-row">
-              <span className="label-text">{t('optionsFormat', 'Output format')}</span>
-              <select
-                value={settings.outputFormat}
-                onChange={(e) => setSettings({ ...settings, outputFormat: e.target.value })}
-                className="input-sm select-modern"
-              >
-                <option value="png">PNG</option>
-                <option value="jpeg">JPEG</option>
-              </select>
-            </label>
-            <p className="hint">{t('optionsFormatHint', 'PNG = lossless, JPEG = smaller but lossy.')}</p>
-          </div>
-
-          {settings.outputFormat === 'jpeg' && (
-            <div className="form-group">
-              <label className="input-row">
-                <span className="label-text">{t('optionsJpegQuality', 'JPEG quality')}</span>
-                <div className="slider-wrapper">
-                  <input
-                    type="range"
-                    min="50"
-                    max="100"
-                    step="1"
-                    value={Math.round(settings.jpegQuality * 100)}
-                    onChange={(e) => setSettings({ ...settings, jpegQuality: parseInt(e.target.value, 10) / 100 || 0.9 })}
-                    className="slider-input"
-                  />
-                  <span className="slider-value">{Math.round(settings.jpegQuality * 100)}%</span>
-                </div>
-              </label>
-              <p className="hint">{t('optionsJpegHint', '70-90% is usually enough. Higher = larger files.')}</p>
-            </div>
-          )}
-
-          <div className="form-group">
-            <label className="input-row">
-              <span className="label-text">{t('optionsResizeMax', 'Max dimension (px, 0 = original)')}</span>
-              <div className="input-wrapper">
-                <input
-                  type="number"
-                  min="0"
-                  max="8000"
-                  step="50"
-                  value={settings.resizeMax}
-                  onChange={(e) => setSettings({ ...settings, resizeMax: parseInt(e.target.value, 10) || 0 })}
-                  className="input-sm"
-                />
-                <span className="input-suffix">px</span>
-              </div>
-            </label>
-            <p className="hint">{t('optionsResizeHint', 'Max longer edge in pixels. 0 keeps original size.')}</p>
-          </div>
-        </div>
-
-        <div className="form-section">
-          <h3 className="section-header">{t('optionsSectionFiles', 'FILES')}</h3>
-          
-          <div className="form-group">
-            <label className="input-row">
-              <span className="label-text">{t('optionsFilenamePattern', 'Filename pattern')}</span>
-              <input
-                type="text"
-                value={settings.filenamePattern}
-                onChange={(e) => setSettings({ ...settings, filenamePattern: e.target.value })}
-                placeholder="{siteShort}-{name}-{date}-{time}.{ext}"
-                className="input-lg"
-              />
-            </label>
-            <div className="pattern-chips">
-              {['{siteShort}', '{site}', '{name}', '{date}', '{time}', '{ext}'].map((variable) => (
-                <button
-                  key={variable}
-                  type="button"
-                  className="pattern-chip"
-                  onClick={() => {
-                    const input = document.querySelector('.input-lg');
-                    if (input) {
-                      const start = input.selectionStart || 0;
-                      const end = input.selectionEnd || 0;
-                      const newValue = settings.filenamePattern.slice(0, start) + variable + settings.filenamePattern.slice(end);
-                      setSettings({ ...settings, filenamePattern: newValue });
-                      setTimeout(() => {
-                        input.focus();
-                        input.setSelectionRange(start + variable.length, start + variable.length);
-                      }, 0);
-                    }
-                  }}
-                >
-                  +{variable}
-                </button>
-              ))}
-            </div>
-            <p className="hint">{t('optionsPatternHint', 'Use {site}, {name}, {date}, {time}, {ext}. Example: example-image-2025-01-01.png')}</p>
-          </div>
-
-          <div className="form-group">
-            <label className="toggle-row">
-              <span className="label-text">{t('optionsSaveAs', 'Always ask where to save (Save As dialog)')}</span>
-              <input
-                type="checkbox"
-                checked={settings.saveAsPrompt}
-                onChange={(e) => setSettings({ ...settings, saveAsPrompt: e.target.checked })}
-                className="toggle-input"
-              />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div className="form-group">
-            <label className="toggle-row">
-              <span className="label-text">{t('optionsFetchCredentials', 'Use credentials when fetching images (may help on some sites)')}</span>
-              <input
-                type="checkbox"
-                checked={settings.fetchWithCredentials}
-                onChange={(e) => setSettings({ ...settings, fetchWithCredentials: e.target.checked })}
-                className="toggle-input"
-              />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div className="options-actions">
-        <button onClick={handleSave} className="btn btn-primary">{t('optionsSaveButton', 'Save')}</button>
-        <button onClick={handleReset} className="btn btn-outline">{t('optionsResetButton', 'Reset')}</button>
-        <span className="status-text">{status}</span>
-      </div>
+    <div className="setting-row setting-label">
+      <label htmlFor={id}>{label}</label>
+      <span className="setting-number">
+        <input
+          id={id}
+          type="number"
+          min={min}
+          max={max}
+          value={draft}
+          onChange={event => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+        />
+        <span>{unit}</span>
+      </span>
     </div>
   );
 }
 
-export default OptionsPanel;
+function ResizeSetting({ value, onCommit }) {
+  const [custom, setCustom] = useState(false);
+  const showCustom = custom || !SIZE_PRESETS.includes(value);
 
+  function selectSize(event) {
+    const selection = event.target.value;
+    setCustom(selection === 'custom');
+    if (selection !== 'custom') onCommit(Number(selection));
+  }
+
+  return (
+    <>
+      <div className="setting-row setting-label">
+        <label htmlFor="popup-resize-max">{t('popupResizeMax')}</label>
+        <select id="popup-resize-max" value={showCustom ? 'custom' : value} onChange={selectSize}>
+          {SIZE_PRESETS.map(size => (
+            <option key={size} value={size}>{size === 0 ? t('popupOriginalSize') : `${size} px`}</option>
+          ))}
+          <option value="custom">{t('popupCustomSize')}</option>
+        </select>
+      </div>
+      {showCustom && (
+        <>
+          <NumberSetting
+            id="popup-custom-size"
+            label={t('popupCustomSize')}
+            value={value}
+            min={0}
+            max={8000}
+            unit="px"
+            onCommit={onCommit}
+          />
+          <p className="field-hint">{t('optionsResizeHint')}</p>
+        </>
+      )}
+    </>
+  );
+}
+
+function SettingSwitch({ label, checked, onChange }) {
+  return (
+    <label className="setting-row setting-label">
+      <span>{label}</span>
+      <input
+        className="setting-switch"
+        type="checkbox"
+        role="switch"
+        checked={Boolean(checked)}
+        onChange={event => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+function FilenameSetting({ value, onCommit }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+
+  function submit(event) {
+    event.preventDefault();
+    const next = draft.trim() ? draft : defaults.filenamePattern;
+    setDraft(next);
+    if (next !== value) onCommit(next);
+  }
+
+  return (
+    <form className="filename-setting" onSubmit={submit}>
+      <FilenamePattern value={draft} onChange={setDraft} />
+      <button className="setting-button" type="submit" disabled={draft === value}>{t('optionsSaveButton')}</button>
+    </form>
+  );
+}
+
+function QualitySetting({ quality, onCommit }) {
+  const [preview, setPreview] = useState(quality);
+  const slider = useRef(null);
+
+  useEffect(() => setPreview(quality), [quality]);
+  useEffect(() => {
+    const input = slider.current;
+    const commit = () => onCommit(Number(input.value) / 100);
+    input.addEventListener('change', commit);
+    return () => input.removeEventListener('change', commit);
+  }, [onCommit]);
+
+  return (
+    <div className="setting-row quality-setting">
+      <div className="setting-label">
+        <label htmlFor="popup-jpeg-quality">{t('popupJpegQuality')}</label>
+        <output htmlFor="popup-jpeg-quality">{preview}%</output>
+      </div>
+      <input
+        ref={slider}
+        id="popup-jpeg-quality"
+        type="range"
+        min="50"
+        max="100"
+        value={preview}
+        onChange={event => setPreview(Number(event.target.value))}
+      />
+    </div>
+  );
+}
+
+export default function OptionsPanel({ settings, saveSetting, resetSettings, loadFailed }) {
+  if (!settings) {
+    return loadFailed ? null : <p className="popup-content">{t('optionsLoading')}</p>;
+  }
+
+  const resizeMax = boundedNumber(settings.resizeMax, 0, 8000, defaults.resizeMax);
+  const storedQuality = Number(settings.jpegQuality);
+  const qualityPercent = storedQuality > 1 ? storedQuality : storedQuality * 100;
+  const quality = Number.isFinite(qualityPercent) ? Math.min(100, Math.max(50, Math.round(qualityPercent))) : 90;
+
+  return (
+    <div className="popup-content quick-settings">
+      <h2>{t('popupQuickSettings')}</h2>
+      <div className="setting-row setting-label">
+        <label htmlFor="popup-output-format">{t('optionsFormat')}</label>
+        <select
+          id="popup-output-format"
+          value={settings.outputFormat === 'jpeg' ? 'jpeg' : 'png'}
+          onChange={event => saveSetting('outputFormat', event.target.value)}
+        >
+          <option value="png">PNG</option>
+          <option value="jpeg">JPEG</option>
+        </select>
+      </div>
+      {settings.outputFormat === 'jpeg' && (
+        <QualitySetting quality={quality} onCommit={value => saveSetting('jpegQuality', value)} />
+      )}
+      <ResizeSetting value={resizeMax} onCommit={value => saveSetting('resizeMax', value)} />
+      <SettingSwitch label={t('popupSaveAs')} checked={settings.saveAsPrompt}
+        onChange={value => saveSetting('saveAsPrompt', value)} />
+
+      <details className="settings-section">
+        <summary>{t('optionsSectionFiles')}</summary>
+        <FilenameSetting
+          value={settings.filenamePattern || defaults.filenamePattern}
+          onCommit={value => saveSetting('filenamePattern', value)}
+        />
+        <SettingSwitch label={t('optionsFetchCredentials')} checked={settings.fetchWithCredentials}
+          onChange={value => saveSetting('fetchWithCredentials', value)} />
+      </details>
+
+      <details className="settings-section">
+        <summary>{t('optionsSectionBehavior')}</summary>
+        <SettingSwitch label={t('optionsToastEnabled')} checked={settings.toastEnabled}
+          onChange={value => saveSetting('toastEnabled', value)} />
+        {settings.toastEnabled && (
+          <NumberSetting
+            id="popup-toast-duration"
+            label={t('optionsToastDuration')}
+            value={boundedNumber(settings.toastDurationMs, 500, 10000, defaults.toastDurationMs)}
+            min={500}
+            max={10000}
+            unit="ms"
+            onCommit={value => saveSetting('toastDurationMs', value)}
+          />
+        )}
+        <NumberSetting
+          id="popup-focus-wait"
+          label={t('optionsFocusWait')}
+          value={boundedNumber(settings.focusWaitMs, 0, 500, defaults.focusWaitMs)}
+          min={0}
+          max={500}
+          unit="ms"
+          onCommit={value => saveSetting('focusWaitMs', value)}
+        />
+        <button className="reset-settings" type="button" onClick={resetSettings}>{t('optionsResetButton')}</button>
+      </details>
+
+      <a className="advanced-settings" href="options.html" target="_blank" rel="noopener">
+        {t('popupAdvancedSettings')} <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  );
+}

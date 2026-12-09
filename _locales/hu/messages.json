@@ -19,6 +19,56 @@
     "message": "Simple Image Converter",
     "description": "Popup title"
   },
+  "popupPngFormatHint": {
+    "message": "Veszteségmentes"
+  },
+  "popupJpegFormatHint": {
+    "message": "Kisebb fájlméret"
+  },
+  "popupImageAction": {
+    "message": "Jobb klikk a képen"
+  },
+  "popupImageActionHint": {
+    "message": "Válaszd a mentést vagy a másolást $FORMAT$ formátumban.",
+    "placeholders": {
+      "format": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupQuickSettings": {
+    "message": "Gyorsbeállítások"
+  },
+  "popupJpegQuality": {
+    "message": "JPEG-minőség"
+  },
+  "popupResizeMax": {
+    "message": "Maximális képméret"
+  },
+  "popupOriginalSize": {
+    "message": "Eredeti"
+  },
+  "popupCustomSize": {
+    "message": "Egyedi méret"
+  },
+  "popupSaveAs": {
+    "message": "Kérdezze meg a mentés helyét"
+  },
+  "popupAdvancedSettings": {
+    "message": "További beállítások"
+  },
+  "popupLocalProcessing": {
+    "message": "Helyi képfeldolgozás"
+  },
+  "popupAbout": {
+    "message": "Névjegy"
+  },
+  "popupLoadError": {
+    "message": "A beállítások betöltése sikertelen."
+  },
+  "popupSaveError": {
+    "message": "A beállítás mentése sikertelen."
+  },
   "popupDescription": {
     "message": "Kattints jobb gombbal egy képre, mentsd le vagy másold a vágólapra. A formátum és minőség a Beállításoknál állítható.",
     "description": "Popup description"
@@ -100,11 +150,11 @@
     "description": "Files section title"
   },
   "optionsToastEnabled": {
-    "message": "Toast értesítések másolás/mentés esetén",
+    "message": "Értesítések mentéskor és másoláskor",
     "description": "Label for toast toggle"
   },
   "optionsToastDuration": {
-    "message": "Toast időtartam (ms)",
+    "message": "Értesítés időtartama (ms)",
     "description": "Label for toast duration input"
   },
   "optionsFocusWait": {

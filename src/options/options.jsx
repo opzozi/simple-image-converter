@@ -1,18 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import './options.css';
-
-const defaults = {
-  toastEnabled: true,
-  toastDurationMs: 2000,
-  focusWaitMs: 50,
-  saveAsPrompt: true,
-  fetchWithCredentials: true,
-  outputFormat: 'png',
-  jpegQuality: 90,
-  resizeMax: 0,
-  filenamePattern: '{siteShort}-{name}-{date}-{time}.{ext}'
-};
+import { defaults, settingKeys } from '../settings';
+import FilenamePattern from '../FilenamePattern';
 
 const storage = chrome.storage.sync;
 
@@ -52,12 +42,14 @@ function OptionsApp() {
   const [settings, setSettings] = useState(null);
   const [status, setStatus] = useState('');
   const [darkMode, setDarkMode] = useState(false);
+  const savedSettings = useRef(null);
 
   useEffect(() => {
     async function load() {
-      const stored = await storage.get(Object.keys(defaults));
+      const stored = await storage.get(settingKeys);
       const normalized = normalizeSettings({ ...defaults, ...stored });
       const systemDark = normalized.darkMode !== undefined ? normalized.darkMode : getSystemDarkMode();
+      savedSettings.current = { ...normalized, darkMode: systemDark };
       setSettings(normalized);
       setDarkMode(systemDark);
       applyDarkMode(systemDark);
@@ -65,6 +57,7 @@ function OptionsApp() {
       if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
           if (normalized.darkMode === undefined) {
+            savedSettings.current.darkMode = e.matches;
             applyDarkMode(e.matches);
             setDarkMode(e.matches);
           }
@@ -99,15 +92,16 @@ function OptionsApp() {
       saveAsPrompt: settings.saveAsPrompt,
       fetchWithCredentials: settings.fetchWithCredentials,
       outputFormat: settings.outputFormat,
-      jpegQuality: clamp(parseInt(String(settings.jpegQuality * 100), 10), 50, 100) / 100,
+      jpegQuality: clamp(Math.round(settings.jpegQuality * 100), 50, 100) / 100,
       resizeMax: clamp(parseInt(String(settings.resizeMax), 10), 0, 8000),
       filenamePattern: settings.filenamePattern || defaults.filenamePattern
     };
 
-    await storage.set(payload);
-    if (payload.outputFormat) {
-      chrome.runtime.sendMessage({ type: 'FORMAT_CHANGED', format: payload.outputFormat });
-    }
+    const changes = Object.fromEntries(
+      Object.entries(payload).filter(([key, value]) => value !== savedSettings.current[key])
+    );
+    if (Object.keys(changes).length) await storage.set(changes);
+    savedSettings.current = payload;
     setStatus(t('optionsSaved', 'Saved.'));
     setTimeout(() => setStatus(''), 1500);
   }
@@ -118,6 +112,7 @@ function OptionsApp() {
     setSettings(normalized);
     setDarkMode(systemDark);
     await storage.set({ ...normalized, darkMode: systemDark });
+    savedSettings.current = { ...normalized, darkMode: systemDark };
     setStatus(t('optionsResetDone', 'Defaults restored.'));
     setTimeout(() => setStatus(''), 1500);
   }
@@ -258,17 +253,10 @@ function OptionsApp() {
         </div>
 
         <div className="form-group">
-          <label className="input-row">
-            <span className="label-text">{t('optionsFilenamePattern', 'Filename pattern')}</span>
-            <input
-              type="text"
-              value={settings.filenamePattern}
-              onChange={(e) => setSettings({ ...settings, filenamePattern: e.target.value })}
-              placeholder="{siteShort}-{name}-{date}-{time}.{ext}"
-              className="input-lg"
-            />
-          </label>
-          <p className="hint">{t('optionsPatternHint', 'Use {site}, {name}, {date}, {time}, {ext}. Example: example-image-2025-01-01.png')}</p>
+          <FilenamePattern
+            value={settings.filenamePattern}
+            onChange={filenamePattern => setSettings({ ...settings, filenamePattern })}
+          />
         </div>
 
         <div className="form-group">

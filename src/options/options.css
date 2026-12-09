@@ -204,6 +204,29 @@ select:hover {
 }
 
 /* Hints */
+.pattern-chips {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pattern-chips button {
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: #315dc9;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+body.dark-mode .pattern-chips button {
+  color: #9ab5ff;
+}
+
 .hint {
   color: #6b7280;
   font-size: 13px;

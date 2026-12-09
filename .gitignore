@@ -17,6 +17,8 @@ exports/
 # Local notes and status files
 PROJECT_STATUS.md
 LOCAL_NOTES.md
+/DEVELOPMENT_NOTES.md
+/PRO_DEVELOPMENT_PLAN.md
 
 # Internal / private docs
 docs/

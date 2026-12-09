@@ -25,11 +25,11 @@ A lightweight Chrome extension that converts and saves any image (WebP, AVIF, JP
 3. Confirm the installation
 
 ### Manual Installation (Developer Mode)
-1. Download or clone this repository
+1. Download and extract the ZIP for your version from the `release/` directory, or clone the repository and run `npm ci` followed by `npm run build`
 2. Open Chrome and navigate to `chrome://extensions/`
 3. Enable "Developer mode" in the top right corner
 4. Click "Load unpacked"
-5. Select the extension directory
+5. Select the extracted folder containing `manifest.json`, or select `dist/` if you built from source
 
 ## How to Use
 

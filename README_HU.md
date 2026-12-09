@@ -19,11 +19,11 @@ Chrome böngésző bővítmény, amely bármilyen weboldali képet PNG vagy JPEG
 3. Erősítsd meg a telepítést
 
 ### Kézi Telepítés (Fejlesztői Mód)
-1. Töltsd le vagy klónozd ezt a repository-t
+1. Töltsd le és csomagold ki a megfelelő ZIP-et a `release/` könyvtárból, vagy klónozd a repót, és futtasd az `npm ci`, majd az `npm run build` parancsot
 2. Nyisd meg a Chrome-ot és navigálj a `chrome://extensions/` címre
 3. Kapcsold be a "Fejlesztői mód"-ot a jobb felső sarokban
 4. Kattints a "Kicsomagolatlan bővítmény betöltése" gombra
-5. Válaszd ki a bővítmény könyvtárát
+5. Válaszd ki a `manifest.json` fájlt tartalmazó kicsomagolt mappát, vagy forrásból építés után a `dist/` könyvtárat
 
 ## Használat
 

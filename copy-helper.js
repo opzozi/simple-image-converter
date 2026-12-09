@@ -32,13 +32,6 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (err.name) {
           errorMsg = `${err.name}: ${errorMsg}`;
         }
-        if (opts.toastEnabled) {
-          const baseMsg = t('copyErrorToast', 'Copy failed');
-          const fullMsg = errorMsg && errorMsg !== 'Unknown error' 
-            ? `${baseMsg}: ${errorMsg}` 
-            : baseMsg;
-          showToast(fullMsg, true, Math.max(opts.toastDurationMs, 3000));
-        }
         if (sendResponse) {
           sendResponse({ success: false, error: errorMsg });
         }
