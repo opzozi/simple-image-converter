@@ -1,84 +1,31 @@
 # Simple Image Converter
 
-Chrome böngésző bővítmény, amely bármilyen weboldali képet PNG vagy JPEG formátumba konvertál egyetlen kattintással. React és Manifest V3 alapokon épül.
+Chrome-bővítmény webes képek PNG vagy JPEG formátumba alakításához. Válassz formátumot, kattints jobb gombbal a képre, majd mentsd vagy másold a vágólapra.
 
-## Funkciók
+**A nyilvános GitHub-projekt a Free kiadás forrását tartalmazza (1.3.6), MIT-licenc alatt.** A Chrome Web Store újabb, 1.5.0-s kiadása az ingyenes funkciók mellett opcionális, fizetős PRO Studio funkciókat is kínál. A PRO forráskódja nem része ennek a nyilvános repónak.
 
-- **Univerzális Konverzió** — WebP, AVIF, JPG és más formátumok PNG/JPEG formátumba alakítása
-- **Vágólapra másolás** — Jobb klikk → „Kép másolása PNG/JPEG-ként"
-- **Gyors és Hatékony** — Offscreen API használata optimális teljesítményért
-- **Biztonság Első** — 100% offline, nincs adatgyűjtés
-- **Többnyelvű** — Angol, német és magyar nyelv támogatása
-- **Könnyű** — ~5-10 MB RAM használat
-
-## Telepítés
-
-### Chrome Web Store-ból
-1. Látogasd meg a [Chrome Web Store oldalt](https://chrome.google.com/webstore/detail/clinbfiephmemllcffpddoabnknkaeki)
-2. Kattints a "Hozzáadás a Chrome-hoz" gombra
-3. Erősítsd meg a telepítést
-
-### Kézi Telepítés (Fejlesztői Mód)
-1. Töltsd le és csomagold ki a megfelelő ZIP-et a `release/` könyvtárból, vagy klónozd a repót, és futtasd az `npm ci`, majd az `npm run build` parancsot
-2. Nyisd meg a Chrome-ot és navigálj a `chrome://extensions/` címre
-3. Kapcsold be a "Fejlesztői mód"-ot a jobb felső sarokban
-4. Kattints a "Kicsomagolatlan bővítmény betöltése" gombra
-5. Válaszd ki a `manifest.json` fájlt tartalmazó kicsomagolt mappát, vagy forrásból építés után a `dist/` könyvtárat
+[Töltse le a Chrome Web Store-ból](https://chromewebstore.google.com/detail/simple-image-converter/clinbfiephmemllcffpddoabnknkaeki) | [Weboldal](https://sic.opzozidev.com/) | [Angol dokumentáció](README.md)
 
 ## Használat
 
-1. Navigálj bármilyen weboldalra, ahol képek vannak
-2. Kattints jobb gombbal bármely képre
-3. Válaszd a **"Kép mentése PNG-ként"** opciót a letöltéshez, vagy a **"Kép másolása PNG-ként"** opciót a vágólaphoz
-4. Mentésnél válaszd ki a helyet; másolásnál illeszd be, ahol kell
-5. Kész! A kép PNG-ként elérhető
+1. Telepítsd a bővítményt és nyisd meg a felugró ablakot.
+2. Válassz PNG vagy JPEG formátumot.
+3. Jobb kattintás a támogatott webes képen, majd mentés vagy másolás.
+4. A beállítások között módosíthatod a JPEG-minőséget, a maximális képméretet, a fájlnevet és az értesítéseket.
 
-## Technikai Részletek
+A PNG megőrzi az átlátszóságot; JPEG esetén a háttér fehér. A képfeldolgozás helyben történik, a forráskép letöltéséhez viszont szükség lehet az internetre. A fizetős kiadás licencellenőrzése külön hálózati művelet.
 
-### Technológia
+## Free forrásból telepítés
 
-- **React** — Modern komponens-alapú felület
-- **Vite** — Gyors build eszköz
-- **Manifest V3** — Jövőálló Chrome bővítmény szabvány
-- **Service Worker** — Modern háttérfolyamat architektúra
-- **Offscreen API** — Hatékony Canvas hozzáférés képkonverzióhoz
-- **Internationalization (i18n)** — Többnyelvű támogatás
+```sh
+git clone https://github.com/opzozi/simple-image-converter.git
+cd simple-image-converter
+npm ci
+npm run build
+```
 
-### Engedélyek
+A Chrome `chrome://extensions` oldalán engedélyezd a fejlesztői módot, és a kicsomagolatlan bővítménynél válaszd a `dist/` mappát.
 
-- **`contextMenus`** — Jobb klikk menü opció hozzáadása
-- **`downloads`** — Konvertált képek mentése
-- **`offscreen`** — Canvas API hozzáférés a konverzióhoz
-- **`<all_urls>`** — Képek betöltése bármely weboldalról (CORS kezelés)
+A részletes használati útmutató, képek, fejlesztői információk és korlátozások az [angol README-ben](README.md) találhatók.
 
-## Támogatott Nyelvek
-
-- English
-- Deutsch
-- Magyar
-
-## Miért Ez a Bővítmény?
-
-A WebP és AVIF képek mindenhol vannak, de nem minden eszköz támogatja őket. Photoshop CS6? Nem. Néhány CMS? Elutasítja. Email kliensek? Nem jelennek meg.
-
-Ez a bővítmény egy kattintással PNG-vé alakítja őket. Probléma megoldva.
-
-## Támogatás
-
-Tetszik a bővítmény? Segíthetsz:
-
-- [Támogatás PayPal-on](https://www.paypal.com/donate/?hosted_button_id=KSNA8YZWGMDFG)
-- Adj csillagot a [GitHub repository-nak](https://github.com/opzozi/simple-image-converter)
-- Hagyj értékelést a Chrome Web Store-ban
-
-## Licenc
-
-MIT License — lásd a [LICENSE](LICENSE) fájlt.
-
-## Problémák
-
-Találtál hibát? [Nyiss egy issue-t](https://github.com/opzozi/simple-image-converter/issues) a GitHubon.
-
-## Kapcsolat
-
-GitHub: [@opzozi](https://github.com/opzozi)
+[Verziótörténet](CHANGELOG.md) | [Fejlesztői útmutató](CONTRIBUTING.md) | [Adatvédelem](https://sic.opzozidev.com/privacy) | [MIT-licenc](LICENSE)

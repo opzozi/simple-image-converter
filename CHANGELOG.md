@@ -1,5 +1,9 @@
 # Changelog
 
+This history covers the MIT-licensed Free edition in this repository. The Chrome Web Store distribution has its own version history and includes optional proprietary PRO Studio features as of version 1.5.0. For current Store release information, visit the [official product website](https://sic.opzozidev.com/).
+
+[Free source releases](https://github.com/opzozi/simple-image-converter/releases) | [Versioned Free packages](release/)
+
 ## 1.3.6 — Popup design refresh (2026-12-09)
 
 - **Popup** — PNG and JPEG choices are at the top, with a shorter right-click guide and a theme toggle.
